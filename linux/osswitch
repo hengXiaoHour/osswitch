@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-LINUX_DESC="Manjaro"
+LINUX_DESC="${OSSWITCH_LINUX_DESC:-}"   # empty = detect; explicit value pins the entry
 WINDOWS_DESC="Windows Boot Manager"
 
 # Test seams. The suite points these at stubs; production never sets them.
@@ -87,7 +87,7 @@ _find_entry() {
       sub(/^[[:space:]]+/, "", rest)
       desc = rest
       if (index(desc, "\t") > 0) desc = substr(desc, 1, index(desc, "\t") - 1)
-      if (index(tolower(desc), tolower(want)) > 0) { print id "\t" desc; exit }
+      if (!found && index(tolower(desc), tolower(want)) > 0) { print id "\t" desc; found = 1 }
     }'
 }
 
@@ -108,13 +108,29 @@ _find_entry_by_id() {
       sub(/^[[:space:]]+/, "", rest)
       desc = rest
       if (index(desc, "\t") > 0) desc = substr(desc, 1, index(desc, "\t") - 1)
-      if (id == want) { print id "\t" desc; exit }
+      if (!found && id == want) { print id "\t" desc; found = 1 }
     }'
 }
 
 describe_entry() {
   local out; out=$(_find_entry_by_id "$1")
   printf '%s\n' "${out#*$'\t'}"
+}
+
+# The firmware entry for Linux is not always called Manjaro - systemd-boot
+# machines call it "Linux Boot Manager". Pick the first one this machine has,
+# unless OSSWITCH_LINUX_DESC pins a description.
+linux_description() {
+  [[ -n $LINUX_DESC ]] && { printf '%s\n' "$LINUX_DESC"; return 0; }
+  local candidate out
+  for candidate in "Linux Boot Manager" "Manjaro" "Ubuntu" "Debian" "Fedora" "Arch" "Linux"; do
+    out=$(_find_entry "$candidate") || continue
+    [[ -n $out ]] || continue
+    LINUX_DESC=$candidate
+    printf '%s\n' "$candidate"
+    return 0
+  done
+  printf '%s\n' Manjaro   # keep the upstream error message when nothing matches
 }
 
 # Ask before rebooting. Only ever reached from a launcher, where a stray
@@ -314,7 +330,7 @@ set_bootnext() {
   local id desc
   case "$target" in
     windows) id=$(resolve_entry "$WINDOWS_DESC");;
-    linux|manjaro) id=$(resolve_entry "$LINUX_DESC");;
+    linux|manjaro) id=$(resolve_entry "$(linux_description)");;
     *) die "unknown target '$target' (use: windows | linux | manjaro)";;
   esac
   desc=$(describe_entry "$id")

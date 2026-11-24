@@ -58,7 +58,7 @@ if command -v efibootmgr >/dev/null 2>&1; then
         sub(/^[[:space:]]+/, "", rest)
         desc = rest
         if (index(desc, "\t") > 0) desc = substr(desc, 1, index(desc, "\t") - 1)
-        if (id == want) { print desc; exit }
+        if (!found && id == want) { print desc; found = 1 }
       }')
     case "${current_desc,,}" in
       *manjaro*|*linux*|*ubuntu*|*debian*|*fedora*|*centos*|*rhel*|*arch*|*nixos*|*gentoo*|*alpine*|*kali*|*mint*|*elementary*|*zorin*|*pop*|*deepin*|*uos*|*kylin*|*orphan*|*tails*|*qubes*) INSTALL_LINUX=0 ;;
